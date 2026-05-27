@@ -1,0 +1,33 @@
+program petstore_read_client
+
+capability http_request {
+  host: "petstore.swagger.io"
+}
+
+capability llm {
+  model: "mock"
+}
+
+step swagger_document = http_request {
+  url: "https://petstore.swagger.io/v2/swagger.json"
+}
+
+step store_inventory = http_request {
+  url: "https://petstore.swagger.io/v2/store/inventory"
+}
+
+step store_order = http_request {
+  url: "https://petstore.swagger.io/v2/store/order/8"
+}
+
+step pet_by_id = http_request {
+  url: "https://petstore.swagger.io/v2/pet/8"
+}
+
+step final_report = llm {
+  prompt: "Create a markdown report summarizing the Swagger Petstore API document and the read-only responses from store inventory, store order, and pet by id."
+  input: [swagger_document, store_inventory, store_order, pet_by_id]
+  output: markdown
+}
+
+output final_report

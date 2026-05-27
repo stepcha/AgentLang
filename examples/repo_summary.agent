@@ -1,0 +1,20 @@
+program repo_summary
+
+input repo_path: path
+
+capability read_file {
+  root: input.repo_path
+}
+
+capability llm {
+  model: "mock"
+}
+
+step files = list_files(input.repo_path, pattern: "**/*.ts")
+step summary = llm {
+  prompt: "Summarize the TypeScript files"
+  input: files
+  output: markdown
+}
+
+output summary

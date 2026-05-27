@@ -1,0 +1,11 @@
+program api_fetch
+
+capability http_request {
+  host: "example.com"
+}
+
+step response = http_request {
+  url: "https://example.com"
+}
+
+output response

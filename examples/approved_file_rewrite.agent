@@ -1,0 +1,20 @@
+program approved_file_rewrite
+
+input workspace: path
+input target: path
+
+capability write_file {
+  root: input.workspace
+}
+
+approval file_review {
+  reason: "File rewrites need human review"
+}
+
+step rewrite = write_file {
+  path: input.target
+  content: "updated by agentlang"
+  approval: file_review
+}
+
+output rewrite

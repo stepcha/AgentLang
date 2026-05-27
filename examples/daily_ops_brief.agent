@@ -1,0 +1,30 @@
+program daily_ops_brief
+
+capability http_request {
+  hosts: ["status.openai.com", "api.github.com", "registry.npmjs.org"]
+}
+
+capability llm {
+  provider: "openai"
+  model: "gpt-5-mini"
+}
+
+step openai_status = http_request {
+  url: "https://status.openai.com/api/v2/summary.json"
+}
+
+step deno_latest_release = http_request {
+  url: "https://api.github.com/repos/denoland/deno/releases/latest"
+}
+
+step typescript_package = http_request {
+  url: "https://registry.npmjs.org/typescript/latest"
+}
+
+step ops_brief = llm {
+  prompt: "Write a concise markdown engineering ops brief from these live public signals. Include service status, latest Deno release, TypeScript package metadata, risks, and suggested actions. Produce only the report. Do not offer follow-up help or include conversational closing text."
+  input: [openai_status, deno_latest_release, typescript_package]
+  output: markdown
+}
+
+output ops_brief

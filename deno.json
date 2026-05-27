@@ -1,0 +1,14 @@
+{
+  "tasks": {
+    "test": "deno test --allow-read --allow-write --allow-net --allow-run",
+    "check": "deno check src/cli.ts src/mod.ts tests/*.ts",
+    "fmt": "deno fmt"
+  },
+  "fmt": {
+    "include": ["README.md", "src/", "tests/", "examples/", "prompts/"],
+    "lineWidth": 100,
+    "indentWidth": 2,
+    "semiColons": true,
+    "singleQuote": false
+  }
+}
