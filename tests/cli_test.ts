@@ -98,6 +98,55 @@ output summary
   assertStringIncludes(writes.join(""), "# Real brief");
 });
 
+Deno.test("CLI run picks up OPENAI_API_KEY from dotenv when process env is absent", async () => {
+  const dir = await Deno.makeTempDir();
+  const file = `${dir}/program.agent`;
+  await Deno.writeTextFile(
+    file,
+    `
+program dotenv_run
+capability llm {
+  provider: "openai"
+  model: "gpt-5-mini"
+}
+step summary = llm {
+  prompt: "Write a tiny brief"
+  output: markdown
+}
+output summary
+`,
+  );
+
+  const writes: string[] = [];
+  const code = await main(["run", file, "--input", "{}"], {
+    stdout: (text) => writes.push(text),
+    stderr: (text) => writes.push(text),
+    env: () => undefined,
+    dotenv: { OPENAI_API_KEY: "from-dotenv" },
+    fetch: async (_input, init) => {
+      const initHeaders = (init as RequestInit | undefined)?.headers;
+      const headers = new Headers(initHeaders);
+      if (headers.get("Authorization") !== "Bearer from-dotenv") {
+        return new Response("wrong key", { status: 401 });
+      }
+      return new Response(
+        JSON.stringify({
+          output: [
+            {
+              type: "message",
+              content: [{ type: "output_text", text: "# Dotenv brief" }],
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    },
+  });
+
+  assertEquals(code, 0);
+  assertStringIncludes(writes.join(""), "# Dotenv brief");
+});
+
 Deno.test("CLI run prints string output without JSON escaping", async () => {
   const dir = await Deno.makeTempDir();
   const file = `${dir}/program.agent`;

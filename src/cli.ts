@@ -4,12 +4,14 @@ import { runProgram } from "./runtime.ts";
 import type { Program } from "./types.ts";
 import { AgentLangError } from "./types.ts";
 import { exprName, verifyProgram } from "./verifier.ts";
+import { loadDotenv } from "./dotenv.ts";
 
 export interface CliIo {
   stdout?: (text: string) => void;
   stderr?: (text: string) => void;
   env?: (name: string) => string | undefined;
   fetch?: typeof fetch;
+  dotenv?: Record<string, string>;
 }
 
 export async function main(args: string[], io: CliIo = {}): Promise<number> {
@@ -48,11 +50,12 @@ export async function main(args: string[], io: CliIo = {}): Promise<number> {
       const approvals = flags.approve
         ? new Set(flags.approve.split(",").map((approval) => approval.trim()).filter(Boolean))
         : undefined;
+      const dotenv = io.dotenv ?? (io.env ? {} : await loadDotenv(flags["env-file"] ?? ".env"));
       const result = await runProgram(program, {
         inputs: input,
         runtimeDir: flags["runtime-dir"] ?? ".agentlang",
         approvals,
-        llmProvider: createCliLlmProvider(program, io),
+        llmProvider: createCliLlmProvider(program, { ...io, dotenv }),
       });
       stdout(formatOutput(result.output));
       return 0;
@@ -71,7 +74,7 @@ function usage(): string {
     "Usage:",
     "  agentlang check <file>",
     "  agentlang inspect <file>",
-    "  agentlang run <file> --input '<json>' [--approve name[,name]] [--runtime-dir .agentlang]",
+    "  agentlang run <file> --input '<json>' [--approve name[,name]] [--runtime-dir .agentlang] [--env-file .env]",
     "",
   ].join("\n");
 }
@@ -132,15 +135,19 @@ function createCliLlmProvider(
 }
 
 function readEnv(io: CliIo, name: string): string | undefined {
-  if (io.env) return io.env(name);
+  if (io.env) return io.env(name) ?? io.dotenv?.[name];
   try {
-    return Deno.env.get(name);
+    const fromProcess = Deno.env.get(name);
+    if (fromProcess) return fromProcess;
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    throw new AgentLangError(
-      `${name} is required for OpenAI LLM calls. Run with --allow-env=${name}. ${detail}`,
-    );
+    if (!io.dotenv?.[name]) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new AgentLangError(
+        `${name} is required for OpenAI LLM calls. Run with --allow-env=${name} or put it in .env. ${detail}`,
+      );
+    }
   }
+  return io.dotenv?.[name];
 }
 
 function formatExpr(expr: Parameters<typeof exprName>[0]): string {
